@@ -1,0 +1,4 @@
+# 样本 6：一份合法 + 两份非法，合法在头部
+job_green_only ok
+job_bad_a bad
+job_bad_b bad

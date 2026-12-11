@@ -7,7 +7,7 @@ from typing import Any
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from harness import suite
+from harness import batch_gate, roster_check, suite
 
 app = FastAPI(title="串帧", version="0.1.0")
 app.add_middleware(
@@ -26,6 +26,12 @@ def ui_only(payload: dict) -> dict:
     }
     if payload.get("table") is not None:
         out["table"] = payload["table"]
+    if payload.get("batch_table") is not None:
+        out["batch_table"] = payload["batch_table"]
+    if payload.get("details") is not None:
+        out["details"] = payload["details"]
+    if payload.get("policy"):
+        out["policy"] = payload["policy"]
     if payload.get("report"):
         out["report"] = payload["report"]
     if "ok" in payload:
@@ -98,6 +104,41 @@ def api_synth():
 @app.post("/api/suite")
 def api_suite():
     return ui_only(suite.run_suite())
+
+
+@app.get("/api/batch/policy")
+def api_batch_policy():
+    return ui_only(batch_gate.policy_view())
+
+
+@app.post("/api/batch/policy/{rule}")
+def api_batch_policy_switch(rule: str):
+    try:
+        return ui_only(batch_gate.switch_policy(rule))
+    except ValueError as exc:
+        return ui_only(
+            {
+                "title": "有效过关名册",
+                "summary": str(exc),
+                "lines": [],
+                "ok": False,
+            }
+        )
+
+
+@app.get("/api/batch/roster")
+def api_batch_roster():
+    return ui_only(batch_gate.roster_view())
+
+
+@app.post("/api/batch/gate")
+def api_batch_gate():
+    return ui_only(batch_gate.gate_view())
+
+
+@app.get("/api/batch/crosscheck")
+def api_batch_crosscheck():
+    return ui_only(roster_check.crosscheck_view())
 
 
 @app.get("/api/guide")

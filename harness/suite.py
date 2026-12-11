@@ -3,7 +3,8 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-from harness import dual_slot, frame_table, synth_parse, wave_parse
+from harness import batch_gate, dual_slot, frame_table, roster_check, synth_parse, wave_parse
+from harness import batch_policy
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNS = ROOT / "data" / "runs"
@@ -57,6 +58,14 @@ def run_tx_wave() -> dict:
     }
 
 
+def _batch_claim_rows() -> list[list[str]]:
+    """合跑作业的收字成列说法：只允许宣称名册内、自身亮绿的作业本轮过关。"""
+    return [
+        [c["sample"], c["job"], "是" if c["solo_ok"] else "否", c["claim"]]
+        for c in roster_check.per_job_claims()
+    ]
+
+
 def rx_view() -> dict:
     rows = frame_table.byte_rows()
     ok = (RUNS / "sim.log").exists() and "TB_PASS" in (RUNS / "sim.log").read_text(
@@ -65,8 +74,15 @@ def rx_view() -> dict:
     return {
         "title": "收字成列",
         "summary": "接收字节列与期望对齐" if ok else "请先跑发沿线拍",
-        "lines": ["成列只展示可读字节与过否，不甩原始结构包。"],
+        "lines": [
+            "成列只展示可读字节与过否，不甩原始结构包。",
+            "合跑作业本轮过关说法与有效过关名册互证，名册之外不得宣称过关。",
+        ],
         "table": {"headers": ["字节", "期望"], "rows": rows},
+        "batch_table": {
+            "headers": ["合跑样本", "作业", "单跑可亮绿", "本轮收字成列说法"],
+            "rows": _batch_claim_rows(),
+        },
         "ok": ok,
     }
 
@@ -89,13 +105,21 @@ def edges_view() -> dict:
 
 def parity_view() -> dict:
     ok, log = _run("run_parity.sh")
+    tail = [ln for ln in log.splitlines() if ln.strip()][-10:] or ["（无输出）"]
     return {
         "title": "奇偶裁定",
         "summary": "奇偶夹具已跑通" if ok else "奇偶裁定未过",
-        "lines": [ln for ln in log.splitlines() if ln.strip()][-10:] or ["（无输出）"],
+        "lines": [
+            *tail,
+            "合跑作业的奇偶裁定过关说法与有效过关名册互证，名册之外不算本轮过关。",
+        ],
         "table": {
             "headers": ["用例", "数据", "期望"],
             "rows": frame_table.parity_rows(),
+        },
+        "batch_table": {
+            "headers": ["合跑样本", "作业", "单跑可亮绿", "本轮奇偶裁定说法"],
+            "rows": _batch_claim_rows(),
         },
         "ok": ok,
     }
@@ -181,22 +205,33 @@ def run_suite() -> dict:
     a = run_tx_wave()
     b = run_synth()
     c = neighbor_view()
-    ok = bool(a.get("ok") and b.get("ok") and c.get("ok"))
+    d = batch_gate.gate_view()
+    x = roster_check.crosscheck_view()
+    gate_ok = bool(b.get("ok") and d.get("ok"))
+    ok = bool(a.get("ok") and gate_ok and c.get("ok") and x.get("ok"))
+    rule = batch_policy.current_policy()
     return {
         "title": "通关并卷",
-        "summary": "仿真、综合晾单、邻线禁串同时站住" if ok else "通关并卷未齐",
+        "summary": (
+            f"两道门禁同时亮绿且名册互证对齐（口径：{batch_policy.policy_label(rule)}）"
+            if ok else "通关并卷未齐"
+        ),
         "lines": [
             f"发沿线拍：{'过' if a.get('ok') else '未过'}",
-            f"综合晾单：{'过' if b.get('ok') else '未过'}",
+            f"综合晾单门：{'过' if b.get('ok') else '未过'}",
+            f"合装波形门：{'过' if d.get('ok') else '未过'}",
             f"邻线禁串：{'过' if c.get('ok') else '未过'}",
-            "缺任一页则整笔未完成。",
+            f"名册互证：{'对齐' if x.get('ok') else '对不上账'}",
+            "两道门禁必须同时干净亮绿；名册页与收字页说法不一即判负。",
         ],
         "table": {
             "headers": ["合取项", "结果"],
             "rows": [
                 ["发沿线拍", "过" if a.get("ok") else "未过"],
-                ["综合晾单", "过" if b.get("ok") else "未过"],
+                ["综合晾单门", "过" if b.get("ok") else "未过"],
+                ["合装波形门", "过" if d.get("ok") else "未过"],
                 ["邻线禁串", "过" if c.get("ok") else "未过"],
+                ["名册互证", "对齐" if x.get("ok") else "对不上"],
             ],
         },
         "ok": ok,

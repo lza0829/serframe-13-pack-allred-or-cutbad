@@ -1,0 +1,14 @@
+# 前端依赖与构建产物
+node_modules/
+dist/
+
+# 仿真/综合运行产物（保留目录占位 .gitkeep）
+data/runs/*
+!data/runs/.gitkeep
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/

@@ -1,0 +1,4 @@
+# 样本 7：一份合法 + 两份非法，合法在中部（非法分居头、尾）
+job_bad_x bad
+job_green_middle ok
+job_bad_y bad

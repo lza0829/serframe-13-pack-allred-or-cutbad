@@ -22,6 +22,9 @@ const NAV = [
   ["/break", "断流标记"],
   ["/loop", "回路对读"],
   ["/neighbor", "邻线禁串"],
+  ["/batch/roster", "有效过关名册"],
+  ["/batch/crosscheck", "名册互证"],
+  ["/batch/gate", "合装波形门"],
   ["/synth", "综合晾单"],
   ["/suite", "通关并卷"],
   ["/guide", "入门说明"],
@@ -71,6 +74,29 @@ function Panel({ title, data, err, busy, onRefresh, extra }) {
           </tbody>
         </table>
       )}
+      {data?.batch_table?.headers && (
+        <>
+          <h3>合跑作业本轮过关说法（与有效过关名册互证）</h3>
+          <table>
+            <thead>
+              <tr>
+                {data.batch_table.headers.map((h) => (
+                  <th key={h}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {(data.batch_table.rows || []).map((row, i) => (
+                <tr key={i}>
+                  {row.map((cell, j) => (
+                    <td key={j}>{cell}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
     </section>
   );
 }
@@ -112,6 +138,36 @@ function Page({ title, path, method = "GET", runLabel }) {
             {busy ? "执行中…" : runLabel || "执行"}
           </button>
         ) : null
+      }
+    />
+  );
+}
+
+function RosterPage() {
+  const { data, err, busy, load } = useUi("/api/batch/roster");
+  const switchRule = useCallback(
+    async (rule) => {
+      await api(`/api/batch/policy/${rule}`, { method: "POST", body: "{}" });
+      load();
+    },
+    [load]
+  );
+  return (
+    <Panel
+      title="有效过关名册"
+      data={data}
+      err={err}
+      busy={busy}
+      onRefresh={load}
+      extra={
+        <>
+          <button type="button" disabled={busy} onClick={() => switchRule("batch_allred")}>
+            切到连坐清空
+          </button>
+          <button type="button" disabled={busy} onClick={() => switchRule("batch_cutbad")}>
+            切到只划非法
+          </button>
+        </>
       }
     />
   );
@@ -163,6 +219,14 @@ export default function App() {
         <Route
           path="/neighbor"
           element={<Page title="邻线禁串" path="/api/neighbor" method="POST" runLabel="跑邻线" />}
+        />
+        <Route path="/batch/roster" element={<RosterPage />} />
+        <Route path="/batch/crosscheck" element={<Page title="名册互证" path="/api/batch/crosscheck" />} />
+        <Route
+          path="/batch/gate"
+          element={
+            <Page title="合装波形门" path="/api/batch/gate" method="POST" runLabel="跑合装波形" />
+          }
         />
         <Route
           path="/synth"

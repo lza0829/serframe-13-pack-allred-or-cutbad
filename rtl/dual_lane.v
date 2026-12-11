@@ -1,4 +1,6 @@
-// 双线旁路钩：邻线禁串用；默认两路独立直通
+// 双线旁路钩：邻线禁串用；两路独立直通，互不锁线、互不串改
+// 对应 policies/dual_lock_a（双线锁甲）、dual_lock_b（双线锁乙）：
+// 甲槽恒随甲路输入，乙槽恒随乙路输入，任一路输入翻转不得改写另一路读数。
 module dual_lane (
     input  wire       clk,
     input  wire       rst_n,

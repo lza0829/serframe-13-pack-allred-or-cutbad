@@ -1,0 +1,4 @@
+# 样本 8：一份合法 + 两份非法，合法在尾部
+job_bad_p bad
+job_bad_q bad
+job_green_last ok
